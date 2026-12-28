@@ -30,6 +30,7 @@ import {catchError, debounceTime, distinctUntilChanged, filter, take, tap} from 
 import {takeUntilDestroyed} from "@angular/core/rxjs-interop";
 import {Tooltip} from 'bootstrap';
 import {NgbTooltip} from '@ng-bootstrap/ng-bootstrap';
+import {bindColumnTaps} from './column-tap';
 import {BookLineOverlayComponent} from "../book-line-overlay/book-line-overlay.component";
 import {BookInfo} from "../../_models/book-info";
 import {translate, TranslocoDirective} from "@jsverse/transloco";
@@ -231,6 +232,11 @@ export class BookReaderComponent implements OnInit, AfterViewInit, OnDestroy, Af
    * The current page only contains an image. This is used to determine if we should show the image in the center of the screen.
    */
   isSingleImagePage = false;
+  private readonly lineOverlay = viewChild(BookLineOverlayComponent);
+  protected readonly columnTaps = computed(() =>
+    this.clickToPaginate() && this.layoutMode() !== BookPageLayoutMode.Default &&
+    this.writingStyle() === WritingStyle.Horizontal);
+
   /**
    * If the word/line overlay is open
    */
@@ -767,6 +773,22 @@ export class BookReaderComponent implements OnInit, AfterViewInit, OnDestroy, Af
    * based on the last seen scroll part (xpath).
    */
   ngAfterViewInit() {
+
+    this.destroyRef.onDestroy(bindColumnTaps({
+      root: this.reader().nativeElement,
+      section: this.readingSectionElemRef().nativeElement,
+      book: this.bookContentElemRef().nativeElement,
+      enabled: () => this.columnTaps() && !this.isLoading(),
+      overlayOpen: () => this.isLineOverlayOpen(),
+      dismiss: () => {
+        this.lineOverlay()?.reset();
+        this.hidePagination.set(false);
+      },
+      turn: side => {
+        const forward = (side === 'right') === (this.readingDirection() === ReadingDirection.LeftToRight);
+        this.movePage(forward ? PAGING_DIRECTION.FORWARD : PAGING_DIRECTION.BACKWARDS);
+      }
+    }));
 
     // Hook up the observers
     this.setupObservers();
